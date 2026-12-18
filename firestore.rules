@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore do Shaolean Hub.
+// Para valerem em produção, cole este arquivo em
+// Firebase Console → Firestore Database → Regras → Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    // true se o campo veio no documento novo e é novo ou foi alterado
+    function alterou(campo) {
+      return campo in request.resource.data
+        && (request.method == 'create'
+            || request.resource.data.diff(resource.data).affectedKeys().hasAny([campo]));
+    }
+
+    // a lista ganhou OU perdeu exatamente o uid de quem está pedindo (e nada mais)
+    function alternouSoOProprio(antes, depois) {
+      return (depois.size() == antes.size() + 1 && depois.hasAll(antes)
+              && request.auth.uid in depois && !(request.auth.uid in antes))
+          || (antes.size() == depois.size() + 1 && antes.hasAll(depois)
+              && request.auth.uid in antes && !(request.auth.uid in depois));
+    }
+
+    function soMudou(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+
+    // ── Perfis ──
+    // Cada um só cria e edita o próprio perfil. "seguindo" é a lista de uids que a pessoa segue.
+    function perfilValido() {
+      return request.resource.data.keys().hasOnly(['nome', 'username', 'bio', 'foto', 'seguindo', 'email', 'criadoEm'])
+        && (request.method != 'create' || 'username' in request.resource.data)
+        && (!alterou('username') || (request.resource.data.username is string
+              && request.resource.data.username.matches('^[A-Za-z0-9_]{1,15}$')))
+        && (!alterou('nome') || (request.resource.data.nome is string
+              && request.resource.data.nome.size() <= 50))
+        && (!alterou('bio') || (request.resource.data.bio is string
+              && request.resource.data.bio.size() <= 160))
+        && (!alterou('foto') || request.resource.data.foto == null
+              || (request.resource.data.foto is string
+                  && request.resource.data.foto.size() <= 200000
+                  && request.resource.data.foto.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
+        && (!alterou('seguindo') || (request.resource.data.seguindo is list
+              && request.resource.data.seguindo.size() <= 2000
+              && !(request.auth.uid in request.resource.data.seguindo)));
+    }
+
+    match /usuarios/{uid} {
+      allow read: if logado();
+      allow create, update: if logado() && request.auth.uid == uid && perfilValido();
+    }
+
+    // ── Posts ──
+    // tipo 'post': post normal, ou resposta quando tem "respostaA" (id do post respondido)
+    function postValido() {
+      return request.resource.data.tipo == 'post'
+        && request.resource.data.keys().hasOnly(['tipo', 'uid', 'texto', 'data', 'respostaA', 'curtidoPor', 'retweetadoPor'])
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() > 0
+        && request.resource.data.texto.size() <= 144
+        && request.resource.data.get('curtidoPor', []).size() == 0
+        && request.resource.data.get('retweetadoPor', []).size() == 0
+        && (!('respostaA' in request.resource.data)
+            || exists(/databases/$(database)/documents/posts/$(request.resource.data.respostaA)));
+    }
+
+    // tipo 'retweet': id fixo "rt_<uid>_<post original>", para cada pessoa só retuitar uma vez
+    function retweetValido(postId) {
+      return request.resource.data.tipo == 'retweet'
+        && request.resource.data.keys().hasOnly(['tipo', 'uid', 'originalId', 'data'])
+        && postId == 'rt_' + request.auth.uid + '_' + request.resource.data.originalId
+        && get(/databases/$(database)/documents/posts/$(request.resource.data.originalId)).data.get('tipo', 'post') != 'retweet';
+    }
+
+    match /posts/{postId} {
+      allow read: if logado();
+
+      allow create: if logado()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data == request.time
+        && (postValido() || retweetValido(postId));
+
+      // curtir/descurtir e retuitar/desfazer: só mexe na própria entrada da lista
+      allow update: if logado() && (
+        (soMudou(['curtidoPor'])
+          && alternouSoOProprio(resource.data.get('curtidoPor', []), request.resource.data.get('curtidoPor', [])))
+        || (soMudou(['retweetadoPor'])
+          && alternouSoOProprio(resource.data.get('retweetadoPor', []), request.resource.data.get('retweetadoPor', [])))
+      );
+
+      // só dá para apagar o próprio retweet (é assim que se desfaz um retweet)
+      allow delete: if logado()
+        && resource.data.uid == request.auth.uid
+        && resource.data.tipo == 'retweet';
+    }
+  }
+}

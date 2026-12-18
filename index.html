@@ -50,24 +50,18 @@
     <!-- infocontainer: o pai ocupa a tela toda e a div filha limita a largura -->
     <header class="topbar infocontainer">
       <div class="topbar-conteudo">
-        <p class="brand"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></p>
-        <p class="logo"><i class="fa-brands fa-x-twitter"></i></p>
-        <button class="btn-logout" onclick="logout()">
+        <!-- foto do usuário logado: leva ao próprio perfil -->
+        <a href="#/" class="brand" id="link-meu-perfil" aria-label="Meu perfil"></a>
+        <a href="#/" class="logo" aria-label="Página inicial"><i class="fa-brands fa-x-twitter"></i></a>
+        <button class="btn-logout" onclick="logout()" aria-label="Sair">
           <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
         </button>
       </div>
     </header>
 
     <main class="infocontainer">
-      <div class="feed-coluna">
-        <section aria-label="Feed de posts">
-          <ol id="feed" reversed>
-            <li class="feed-vazio">
-              <i class="fa-solid fa-face-frown" aria-hidden="true"></i> Nenhum post ainda. Seja o primeiro!
-            </li>
-          </ol>
-        </section>
-      </div>
+      <!-- o app.js desenha aqui a tela atual: feed, perfil ou post -->
+      <div class="feed-coluna" id="conteudo"></div>
     </main>
 
     <div class="fab-area infocontainer">
@@ -86,12 +80,13 @@
     aria-modal: indica que o foco deve ficar dentro do modal
     aria-labelledby: associa o título ao modal
   -->
-  <div class="modal-overlay" id="modal" onclick="fecharModalFora(event)" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+  <div class="modal-overlay" id="modal" onclick="fecharModalFora(event)" role="dialog" aria-modal="true" aria-labelledby="usuario-logado">
     <article class="modal-box">
-      <div class="modal-box-header">  
-      <h4 class="user-info" aria-label="Ações do usuário">
-        <span id="usuario-logado"></span></h4>        
+      <div class="modal-box-header">
+        <h4 class="user-info"><span id="usuario-logado"></span></h4>
       </div>
+      <!-- aparece só quando o tweet é uma resposta -->
+      <p class="respondendo-a" id="respondendo-a" hidden></p>
       <label for="tweet" class="sr-only">Texto do tweet</label>
       <textarea
         id="tweet"
@@ -108,10 +103,47 @@
       <p class="char-count" id="contador" aria-live="polite" aria-atomic="true">0 / 144</p>
 
       <footer class="modal-actions">
-     <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
+        <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
         <button class="btn-postar" onclick="postar()">
-          <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> Publicar
+          <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> <span id="texto-btn-postar">Publicar</span>
         </button>
+      </footer>
+    </article>
+  </div>
+
+  <!-- ══════════════════ MODAL EDITAR PERFIL ══════════════════ -->
+  <div class="modal-overlay" id="modal-perfil" onclick="fecharModalFora(event)" role="dialog" aria-modal="true" aria-labelledby="titulo-editar-perfil">
+    <article class="modal-box">
+      <div class="modal-box-header">
+        <h4 id="titulo-editar-perfil">Editar perfil</h4>
+      </div>
+      <!-- aparece quando a conta ainda não tem perfil salvo -->
+      <p class="aviso-perfil" id="aviso-perfil" hidden>Complete seu perfil para continuar.</p>
+
+      <div class="editar-foto">
+        <span id="preview-foto"></span>
+        <div class="editar-foto-botoes">
+          <label class="btn-secundario">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i> Trocar foto
+            <input type="file" id="input-foto" accept="image/*" hidden onchange="escolherFoto(event)">
+          </label>
+          <button type="button" class="btn-secundario" id="btn-remover-foto" onclick="removerFoto()">Remover foto</button>
+        </div>
+      </div>
+
+      <label class="campo">Nome
+        <input id="edit-nome" type="text" maxlength="50" autocomplete="name">
+      </label>
+      <label class="campo">Nome de usuário (letras, números e _)
+        <input id="edit-username" type="text" maxlength="16" autocomplete="username">
+      </label>
+      <label class="campo">Bio
+        <textarea id="edit-bio" maxlength="160"></textarea>
+      </label>
+
+      <footer class="modal-actions">
+        <button class="btn-cancelar" id="btn-cancelar-perfil" onclick="fecharModalPerfil()">Cancelar</button>
+        <button class="btn-postar" id="btn-salvar-perfil" onclick="salvarPerfil()">Salvar</button>
       </footer>
     </article>
   </div>
