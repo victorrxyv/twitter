@@ -68,11 +68,17 @@ window.alternarModo = function (e) {
 
 // ── Busca username do usuário no Firestore ──
 async function carregarUsername(uid) {
-  const snap = await getDoc(doc(db, "usuarios", uid));
-  if (snap.exists()) {
-    usernameAtual = snap.data().username;
-    nomeAtual = snap.data().nome;
-  } else {
+  try {
+    const snap = await getDoc(doc(db, "usuarios", uid));
+    if (snap.exists()) {
+      usernameAtual = snap.data().username;
+      nomeAtual = snap.data().nome;
+    } else {
+      usernameAtual = "";
+      nomeAtual = "";
+    }
+  } catch (e) {
+    console.error("Erro ao carregar o perfil:", e);
     usernameAtual = "";
     nomeAtual = "";
   }
@@ -102,6 +108,8 @@ onAuthStateChanged(auth, (user) => {
     mostrarFeed(user);
     carregarFeed();
   } else {
+    // Encerra o listener ao sair; senão, no próximo login o feed não recarrega
+    pararFeed();
     mostrarLogin();
   }
 });
@@ -140,6 +148,9 @@ window.login = async function () {
         username: username,
         email:    email
       });
+      // O feed abre assim que a conta é criada, antes de o perfil ser salvo;
+      // recarrega para o nome e o @ aparecerem sem precisar dar F5
+      await carregarUsername(cred.user.uid);
     } catch (e) {
       alert("Erro: " + e.message);
     }
@@ -148,7 +159,11 @@ window.login = async function () {
 
 // ── Logout ──
 window.logout = async function () {
-  await signOut(auth);
+  try {
+    await signOut(auth);
+  } catch (e) {
+    alert("Erro ao sair: " + e.message);
+  }
 };
 
 // ── Modal ──
@@ -188,59 +203,107 @@ window.postar = async function () {
     return;
   }  
 
-  await addDoc(collection(db, "posts"), {
-    texto,
-    user: usernameAtual || auth.currentUser.email,
-    nome: nomeAtual,
-    data: serverTimestamp()
-  });
+  // Desativa o botão enquanto envia, para não publicar duas vezes
+  const botao = document.querySelector(".btn-postar");
+  botao.disabled = true;
 
-  document.getElementById("tweet").value = "";
-  document.getElementById("contador").textContent = "0 / 144";
-  window.fecharModal();
+  try {
+    await addDoc(collection(db, "posts"), {
+      texto,
+      user: usernameAtual || auth.currentUser.email,
+      nome: nomeAtual,
+      data: serverTimestamp()
+    });
+
+    document.getElementById("tweet").value = "";
+    window.atualizarContador();
+    window.fecharModal();
+  } catch (e) {
+    console.error("Erro ao publicar:", e);
+    alert("Não foi possível publicar: " + e.message);
+  } finally {
+    botao.disabled = false;
+  }
 };
 
 // ── Feed em tempo real ──
-let feedAtivo = false;
+// Guarda a função que encerra o listener do feed (null = feed parado)
+let cancelarFeed = null;
+
+function pararFeed() {
+  if (cancelarFeed) {
+    cancelarFeed();
+    cancelarFeed = null;
+  }
+}
+
+function mostrarAvisoNoFeed(classeIcone, texto) {
+  const li = document.createElement("li");
+  li.className = "feed-vazio";
+
+  const icone = document.createElement("i");
+  icone.className = classeIcone;
+  icone.setAttribute("aria-hidden", "true");
+
+  li.append(icone, " " + texto);
+  document.getElementById("feed").replaceChildren(li);
+}
+
+// Monta o <li> de um post usando textContent/append com texto:
+// o que o usuário digitou nunca vira HTML, então ninguém consegue
+// injetar <script>, <img onerror=...> etc. no feed dos outros.
+function criarItemPost(p) {
+  const li = document.createElement("li");
+  const article = document.createElement("article");
+
+  const autor = document.createElement("p");
+  autor.className = "post-user";
+  const icone = document.createElement("i");
+  icone.className = "fa-solid fa-user-circle";
+  autor.append(icone, " ");
+  if (p.nome) autor.append(p.nome + " ");
+  const username = document.createElement("span");
+  username.className = "post-username";
+  username.textContent = "@" + (p.user ?? "");
+  autor.append(username);
+
+  const texto = document.createElement("p");
+  texto.className = "post-texto";
+  texto.textContent = p.texto ?? "";
+
+  article.append(autor, texto);
+
+  if (p.data?.toDate) {
+    const data = p.data.toDate();
+    const time = document.createElement("time");
+    time.className = "post-data";
+    time.dateTime = data.toISOString();
+    time.textContent = data.toLocaleString("pt-BR");
+    article.append(time);
+  }
+
+  li.append(article);
+  return li;
+}
 
 function carregarFeed() {
-  if (feedAtivo) return;
-  feedAtivo = true;
+  if (cancelarFeed) return;
 
   const q = query(collection(db, "posts"), orderBy("data", "desc"));
 
-  onSnapshot(q, (snapshot) => {
-    const feed = document.getElementById("feed");
-
+  cancelarFeed = onSnapshot(q, (snapshot) => {
     if (snapshot.empty) {
-      feed.innerHTML = `
-        <li class="feed-vazio">
-          <i class="fa-regular fa-face-frown" aria-hidden="true"></i> Nenhum post ainda. Seja o primeiro!
-        </li>`;
+      mostrarAvisoNoFeed("fa-regular fa-face-frown", "Nenhum post ainda. Seja o primeiro!");
       return;
     }
 
-    feed.innerHTML = "";
-    snapshot.forEach(doc => {
-      const p = doc.data();
-      const li = document.createElement("li");
-
-      const data = p.data?.toDate
-        ? p.data.toDate().toLocaleString("pt-BR")
-        : "";
-
-      li.innerHTML = `
-        <article>
-          <p class="post-user">
-  <i class="fa-solid fa-user-circle"></i>
-  ${p.nome ? `${p.nome} ` : ""}
-  <span class="post-username">@${p.user}</span>
-</p>
-          <p class="post-texto">${p.texto}</p>
-          ${data ? `<time class="post-data" datetime="${p.data?.toDate?.().toISOString()}">${data}</time>` : ""}
-        </article>
-      `;
-      feed.appendChild(li);
-    });
+    document.getElementById("feed")
+      .replaceChildren(...snapshot.docs.map(d => criarItemPost(d.data())));
+  }, (erro) => {
+    // Ex.: regras do Firestore negando acesso. O listener morre aqui,
+    // então libera para tentar de novo no próximo login.
+    console.error("Erro ao carregar o feed:", erro);
+    cancelarFeed = null;
+    mostrarAvisoNoFeed("fa-solid fa-triangle-exclamation", "Não foi possível carregar os posts. Tente de novo mais tarde.");
   });
 }
