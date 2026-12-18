@@ -76,49 +76,91 @@ const ehResposta = (p) => !!p.respostaA;
 // ══════════════════ LOGIN / CADASTRO ══════════════════
 let modoAtual = "cadastro";
 
+function definirModo(modo) {
+  modoAtual = modo;
+  const cadastro = modo === "cadastro";
+  document.getElementById("campos-cadastro").classList.toggle("oculto", !cadastro);
+  document.getElementById("btn-acao").textContent = cadastro ? "Criar conta" : "Entrar";
+  document.getElementById("texto-alternar").textContent = cadastro ? "Já tem uma conta?" : "Não tem uma conta?";
+  document.getElementById("link-alternar").textContent = cadastro ? "Entrar" : "Criar conta";
+  // o navegador sugere uma senha nova no cadastro e a salva no login
+  document.getElementById("senha").autocomplete = cadastro ? "new-password" : "current-password";
+  document.querySelector(".login-abas").classList.toggle("modo-login", !cadastro);
+  for (const [id, ativa] of [["aba-cadastro", cadastro], ["aba-login", !cadastro]]) {
+    const aba = document.getElementById(id);
+    aba.classList.toggle("ativa", ativa);
+    aba.setAttribute("aria-pressed", String(ativa));
+  }
+  mostrarErroLogin("");
+}
+window.definirModo = definirModo;
+
 window.alternarModo = function (e) {
   e.preventDefault();
-  const campos  = document.getElementById("campos-cadastro");
-  const btnAcao = document.getElementById("btn-acao");
-  const link    = document.getElementById("link-alternar");
-  const titulo  = document.querySelector(".login-box h1");
-  const hint    = document.querySelector(".login-hint");
-
-  if (modoAtual === "cadastro") {
-    modoAtual = "login";
-    campos.classList.add("oculto");
-    btnAcao.textContent = "Entrar";
-    link.textContent    = "Criar conta";
-    titulo.innerHTML    = "Entrar no <i>Shaolean Hub</i>";
-    hint.childNodes[0].textContent = "Não tem uma conta? ";
-  } else {
-    modoAtual = "cadastro";
-    campos.classList.remove("oculto");
-    btnAcao.textContent = "Cadastrar";
-    link.textContent    = "Entrar";
-    titulo.innerHTML    = "Criar conta no <i>Shaolean Hub</i>";
-    hint.childNodes[0].textContent = "Já tem uma conta? ";
-  }
+  definirModo(modoAtual === "cadastro" ? "login" : "cadastro");
 };
+
+window.alternarSenha = function () {
+  const senha = document.getElementById("senha");
+  const botao = document.getElementById("btn-ver-senha");
+  const mostrar = senha.type === "password";
+  senha.type = mostrar ? "text" : "password";
+  botao.setAttribute("aria-label", mostrar ? "Esconder senha" : "Mostrar senha");
+  botao.replaceChildren(icone(mostrar ? "fa-regular fa-eye-slash" : "fa-regular fa-eye"));
+};
+
+function mostrarErroLogin(texto) {
+  const erro = document.getElementById("login-erro");
+  erro.textContent = texto;
+  erro.hidden = !texto;
+}
+
+// Mensagens do Firebase traduzidas para algo que a pessoa entenda
+function mensagemDeErroAuth(e) {
+  const mensagens = {
+    "auth/invalid-credential": "Email ou senha incorretos.",
+    "auth/wrong-password": "Email ou senha incorretos.",
+    "auth/user-not-found": "Email ou senha incorretos.",
+    "auth/invalid-email": "Esse email não é válido.",
+    "auth/email-already-in-use": "Esse email já tem uma conta. Toque em Entrar.",
+    "auth/weak-password": "A senha precisa ter pelo menos 6 caracteres.",
+    "auth/missing-password": "Digite a senha.",
+    "auth/too-many-requests": "Muitas tentativas seguidas. Espere um pouco e tente de novo.",
+    "auth/network-request-failed": "Sem conexão com a internet. Tente de novo."
+  };
+  return mensagens[e?.code] || "Não deu certo. Tente de novo.";
+}
 
 function limparUsername(texto) {
   return texto.trim().replace(/^@+/, "");
 }
 
-window.login = async function () {
+window.login = async function (evento) {
+  evento?.preventDefault();
   const email = document.getElementById("email").value.trim();
   const senha = document.getElementById("senha").value;
+  const botao = document.getElementById("btn-acao");
+  mostrarErroLogin("");
 
   if (!email || !senha) {
-    alert("Preencha email e senha!");
+    mostrarErroLogin("Preencha o email e a senha.");
     return;
   }
 
+  const textoDoBotao = botao.textContent;
+  const carregando = (sim) => {
+    botao.disabled = sim;
+    botao.textContent = sim ? (modoAtual === "login" ? "Entrando…" : "Criando conta…") : textoDoBotao;
+  };
+
   if (modoAtual === "login") {
+    carregando(true);
     try {
       await signInWithEmailAndPassword(auth, email, senha);
     } catch (e) {
-      alert("Erro: " + e.message);
+      mostrarErroLogin(mensagemDeErroAuth(e));
+    } finally {
+      carregando(false);
     }
     return;
   }
@@ -128,11 +170,12 @@ window.login = async function () {
   const username = limparUsername(document.getElementById("username").value);
 
   if (!USERNAME_VALIDO.test(username)) {
-    alert("O @username precisa ter de 1 a 15 caracteres, só com letras, números ou _");
+    mostrarErroLogin("O nome de usuário precisa ter de 1 a 15 caracteres, só com letras, números ou _.");
     return;
   }
 
   cadastroEmAndamento = true;
+  carregando(true);
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, senha);
     await setDoc(doc(db, "usuarios", cred.user.uid), {
@@ -143,9 +186,10 @@ window.login = async function () {
       criadoEm: serverTimestamp()
     });
   } catch (e) {
-    alert("Erro: " + e.message);
+    mostrarErroLogin(mensagemDeErroAuth(e));
   } finally {
     cadastroEmAndamento = false;
+    carregando(false);
     verificarPerfilCompleto();
   }
 };
@@ -266,15 +310,62 @@ function icone(classe) {
   return i;
 }
 
-function criarAvatar(foto, tamanho = 40) {
+// Cores das fotos sem imagem: 12 tons diferentes, todos com contraste
+// de pelo menos 3,6:1 com a letra branca
+const CORES_AVATAR = [
+  "#1a8cd8", // azul
+  "#4f46e5", // anil
+  "#7856ff", // violeta
+  "#c026d3", // magenta
+  "#db2777", // rosa
+  "#c62828", // vermelho
+  "#d9580d", // laranja
+  "#b45309", // âmbar
+  "#4d7c0f", // verde-oliva
+  "#008f5d", // verde
+  "#0f766e", // verde-azulado
+  "#0891b2"  // ciano
+];
+
+// Sempre a mesma cor para a mesma pessoa: um hash (FNV-1a) do uid,
+// misturado no final para espalhar bem as cores
+function corDoAvatar(chave) {
+  let h = 2166136261;
+  for (const c of chave) {
+    h ^= c.codePointAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return CORES_AVATAR[(h >>> 0) % CORES_AVATAR.length];
+}
+
+// Primeira letra ou número do nome (ou do @), em maiúscula
+function inicialDe(pessoa) {
+  for (const texto of [pessoa.nome, pessoa.username]) {
+    const letra = (texto || "").match(/[\p{L}\p{N}]/u);
+    if (letra) return letra[0].toLocaleUpperCase("pt-BR");
+  }
+  return "?";
+}
+
+// pessoa = { uid, nome, username, foto }: mostra a foto ou, sem foto,
+// a inicial do nome num círculo colorido
+function criarAvatar(pessoa, tamanho = 40) {
+  pessoa = pessoa || {};
+  const foto = pessoa.foto;
   let avatar;
   if (typeof foto === "string" && foto.startsWith("data:image/")) {
     avatar = el("img", "avatar");
     avatar.src = foto;
     avatar.alt = "";
   } else {
-    avatar = el("span", "avatar avatar-icone");
-    avatar.append(icone("fa-solid fa-circle-user"));
+    const inicial = inicialDe(pessoa);
+    avatar = el("span", "avatar avatar-letra", inicial);
+    avatar.setAttribute("aria-hidden", "true");
+    const chave = pessoa.uid || pessoa.username || pessoa.nome || "";
+    avatar.style.backgroundColor = inicial === "?" ? "#536471" : corDoAvatar(chave);
   }
   avatar.style.setProperty("--tam", tamanho + "px");
   return avatar;
@@ -315,10 +406,16 @@ function criarTempo(data, completo = false) {
 }
 
 // ══════════════════ TELAS ══════════════════
-// Rotas pelo # da URL: #/ (feed), #/perfil/<uid>, #/post/<id>
+// Rotas pelo # da URL: #/ (feed), #/post/<id> e #/perfil/<uid>, com as abas
+// #/perfil/<uid>/retweets e #/perfil/<uid>/respostas
+const ABAS_PERFIL = [["posts", "Posts"], ["retweets", "Retweets"], ["respostas", "Respostas"]];
+
 function rotaAtual() {
-  const [, tela, id] = location.hash.split("/");
-  if (tela === "perfil" && id) return { tela: "perfil", id: decodeURIComponent(id) };
+  const [, tela, id, aba] = location.hash.split("/");
+  if (tela === "perfil" && id) {
+    const abaValida = ABAS_PERFIL.some(([valor]) => valor === aba) ? aba : "posts";
+    return { tela: "perfil", id: decodeURIComponent(id), aba: abaValida };
+  }
   if (tela === "post" && id) return { tela: "post", id: decodeURIComponent(id) };
   return { tela: "feed" };
 }
@@ -328,9 +425,25 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 
+let telaAnterior = null;
+
+// Anima a entrada da tela quando ela muda (rota ou aba); atualizações de
+// dados (curtidas, posts novos) redesenham sem animar a tela inteira
+function animarTrocaDeTela(conteudo) {
+  const tela = location.hash + "|" + abaFeed;
+  if (tela === telaAnterior) return;
+  telaAnterior = tela;
+  conteudo.classList.remove("trocando");
+  void conteudo.offsetWidth; // reinicia a animação
+  conteudo.classList.add("trocando");
+  clearTimeout(conteudo.timerTroca);
+  conteudo.timerTroca = setTimeout(() => conteudo.classList.remove("trocando"), 400);
+}
+
 function render() {
   if (!meuUid) return;
   const conteudo = document.getElementById("conteudo");
+  if (carregouPerfis && carregouPosts && !erroAoCarregar) animarTrocaDeTela(conteudo);
 
   if (erroAoCarregar) {
     conteudo.replaceChildren(aviso("fa-solid fa-triangle-exclamation", "Não foi possível carregar os posts. Tente de novo mais tarde."));
@@ -348,7 +461,7 @@ function render() {
   }
 
   const rota = rotaAtual();
-  if (rota.tela === "perfil") renderPerfil(conteudo, rota.id, ctx);
+  if (rota.tela === "perfil") renderPerfil(conteudo, rota.id, rota.aba, ctx);
   else if (rota.tela === "post") renderPost(conteudo, rota.id, ctx);
   else renderFeed(conteudo, ctx);
 }
@@ -391,13 +504,14 @@ function renderFeed(conteudo, ctx) {
 
   let itens;
   if (abaFeed === "seguindo") {
-    // posts e retweets de quem eu sigo (e meus), sem repetir o mesmo post
+    // só posts e retweets de quem eu sigo (os meus ficam no meu perfil),
+    // sem repetir o mesmo post
     const seguidos = new Set(meuPerfil()?.seguindo || []);
     const mostrados = new Set();
     itens = posts.filter(p => {
       if (ehResposta(p)) return false;
       const quem = ehRetweet(p) ? p.uid : autorDe(p).uid;
-      if (quem !== meuUid && !seguidos.has(quem)) return false;
+      if (!seguidos.has(quem)) return false;
       const original = ehRetweet(p) ? p.originalId : p.id;
       if (mostrados.has(original) || !ctx.indice.has(original)) return false;
       mostrados.add(original);
@@ -408,16 +522,26 @@ function renderFeed(conteudo, ctx) {
     itens = posts.filter(p => !ehResposta(p) && !ehRetweet(p));
   }
 
+  // caixa "O que está acontecendo?" no topo do feed: abre a caixa de postar
+  const caixaPostar = el("button", "caixa-postar");
+  caixaPostar.type = "button";
+  caixaPostar.append(
+    criarAvatar({ ...meuPerfil(), uid: meuUid }, 44),
+    el("span", "caixa-postar-texto", "O que está acontecendo?"),
+    el("span", "caixa-postar-botao", "Postar")
+  );
+  caixaPostar.addEventListener("click", () => abrirComposer(null));
+
   if (itens.length === 0) {
     const vazio = abaFeed === "seguindo"
       ? ((meuPerfil()?.seguindo || []).length
           ? "Quem você segue ainda não postou nada."
           : "Você ainda não segue ninguém. Abra o perfil de alguém e toque em Seguir.")
       : "Nenhum post ainda. Seja o primeiro!";
-    conteudo.replaceChildren(abas, aviso("fa-regular fa-face-frown", vazio));
+    conteudo.replaceChildren(abas, caixaPostar, aviso("fa-regular fa-face-frown", vazio));
     return;
   }
-  conteudo.replaceChildren(abas, criarLista(itens, ctx));
+  conteudo.replaceChildren(abas, caixaPostar, criarLista(itens, ctx));
 }
 
 // ── Post aberto, com as respostas ──
@@ -439,7 +563,7 @@ function renderPost(conteudo, id, ctx) {
   // atalho para responder, como a caixa "Postar sua resposta" do Twitter
   const responder = el("button", "caixa-responder");
   responder.type = "button";
-  responder.append(criarAvatar(meuPerfil()?.foto, 40), el("span", null, "Postar sua resposta"));
+  responder.append(criarAvatar({ ...meuPerfil(), uid: meuUid }, 40), el("span", null, "Postar sua resposta"));
   responder.addEventListener("click", () => abrirComposer(p));
 
   // respostas da mais antiga para a mais nova
@@ -448,18 +572,22 @@ function renderPost(conteudo, id, ctx) {
 }
 
 // ── Perfil ──
-function renderPerfil(conteudo, uid, ctx) {
+function renderPerfil(conteudo, uid, abaPerfil, ctx) {
   const perfil = perfis.get(uid);
   if (!perfil) {
     conteudo.replaceChildren(criarCabecalho("Perfil"), aviso("fa-regular fa-face-frown", "Este perfil não existe."));
     return;
   }
 
-  // posts, respostas e retweets da pessoa, do mais novo para o mais antigo
-  const daPessoa = posts.filter(p => ehRetweet(p)
-    ? p.uid === uid && ctx.indice.has(p.originalId)
-    : autorDe(p).uid === uid);
-  const quantidade = daPessoa.filter(p => !ehRetweet(p)).length;
+  // o que a pessoa escreveu (posts e respostas) e o que ela retuitou,
+  // do mais novo para o mais antigo
+  const escritos = posts.filter(p => !ehRetweet(p) && autorDe(p).uid === uid);
+  const porAba = {
+    posts: escritos.filter(p => !ehResposta(p)),
+    respostas: escritos.filter(ehResposta),
+    retweets: posts.filter(p => ehRetweet(p) && p.uid === uid && ctx.indice.has(p.originalId))
+  };
+  const quantidade = escritos.length;
 
   const cab = criarCabecalho(perfil.nome || "@" + perfil.username, `${quantidade} ${quantidade === 1 ? "post" : "posts"}`);
 
@@ -467,7 +595,7 @@ function renderPerfil(conteudo, uid, ctx) {
   const info = el("div", "perfil-info");
 
   const topo = el("div", "perfil-topo");
-  topo.append(criarAvatar(perfil.foto, 134));
+  topo.append(criarAvatar({ ...perfil, uid }, 134));
   if (uid === meuUid) {
     const editar = el("button", "btn-perfil", "Editar perfil");
     editar.type = "button";
@@ -507,10 +635,32 @@ function renderPerfil(conteudo, uid, ctx) {
 
   secao.append(el("div", "perfil-capa"), info);
 
-  const lista = daPessoa.length
-    ? criarLista(daPessoa, ctx)
-    : aviso("fa-regular fa-face-frown", uid === meuUid ? "Você ainda não postou nada." : "Nenhum post ainda.");
-  conteudo.replaceChildren(cab, secao, lista);
+  // abas Posts / Retweets / Respostas: trocam o fim do endereço sem criar
+  // uma entrada nova no histórico (o "voltar" continua saindo do perfil)
+  const abas = el("div", "abas abas-perfil");
+  for (const [valor, rotulo] of ABAS_PERFIL) {
+    const aba = el("button", "aba" + (abaPerfil === valor ? " ativa" : ""), rotulo);
+    aba.type = "button";
+    aba.setAttribute("aria-pressed", String(abaPerfil === valor));
+    aba.addEventListener("click", () => {
+      if (abaPerfil === valor) return;
+      const fim = valor === "posts" ? "" : "/" + valor;
+      history.replaceState(null, "", `#/perfil/${encodeURIComponent(uid)}${fim}`);
+      render();
+    });
+    abas.append(aba);
+  }
+
+  const itens = porAba[abaPerfil];
+  const eu = uid === meuUid;
+  const quem = eu ? "Você" : "@" + perfil.username;
+  const vazio = {
+    posts: `${quem} ainda não postou nada.`,
+    retweets: `${quem} ainda não retuitou nada.`,
+    respostas: `${quem} ainda não respondeu ninguém.`
+  }[abaPerfil];
+  const lista = itens.length ? criarLista(itens, ctx) : aviso("fa-regular fa-face-frown", vazio);
+  conteudo.replaceChildren(cab, secao, abas, lista);
 }
 
 // ── Um post na lista ──
@@ -544,7 +694,7 @@ function criarItemPost(entrada, ctx, { destaque = false } = {}) {
   }
 
   const corpo = el("div", "post-corpo");
-  corpo.append(linkPerfil(autor.uid, criarAvatar(autor.foto, destaque ? 48 : 40), "post-avatar"));
+  corpo.append(linkPerfil(autor.uid, criarAvatar(autor, destaque ? 48 : 40), "post-avatar"));
 
   const principal = el("div", "post-principal");
   const linha = el("p", "post-user");
@@ -588,15 +738,20 @@ function criarAcoes(p, ctx) {
   acoes.append(
     botaoAcao("responder", "fa-regular fa-comment", ctx.respostas.get(p.id) || 0, null, "Responder", () => abrirComposer(p)),
     botaoAcao("retweetar", "fa-solid fa-retweet", retweets.length, retweetei,
-      retweetei ? "Desfazer retweet" : "Retweetar", () => alternarRetweet(p)),
+      retweetei ? "Desfazer retweet" : "Retweetar", () => alternarRetweet(p), p.id),
     botaoAcao("curtir", curti ? "fa-solid fa-heart" : "fa-regular fa-heart", curtidas.length, curti,
-      curti ? "Descurtir" : "Curtir", () => alternarCurtida(p))
+      curti ? "Descurtir" : "Curtir", () => alternarCurtida(p), p.id)
   );
   return acoes;
 }
 
-function botaoAcao(tipo, classeIcone, numero, ativo, rotulo, aoClicar) {
+let acaoRecente = null; // { id, tipo } do último botão tocado, para animar só ele
+
+function botaoAcao(tipo, classeIcone, numero, ativo, rotulo, aoClicar, postId) {
   const botao = el("button", `acao ${tipo}${ativo ? " ativo" : ""}`);
+  if (ativo && acaoRecente && acaoRecente.id === postId && acaoRecente.tipo === tipo) {
+    botao.classList.add("pulo");
+  }
   botao.type = "button";
   botao.title = rotulo;
   botao.setAttribute("aria-label", rotulo);
@@ -604,6 +759,9 @@ function botaoAcao(tipo, classeIcone, numero, ativo, rotulo, aoClicar) {
   botao.append(icone(classeIcone), el("span", null, numero > 0 ? String(numero) : ""));
   botao.addEventListener("click", (e) => {
     e.stopPropagation();
+    acaoRecente = { id: postId, tipo };
+    clearTimeout(botaoAcao.timer);
+    botaoAcao.timer = setTimeout(() => { acaoRecente = null; }, 1500);
     aoClicar();
   });
   return botao;
@@ -661,6 +819,20 @@ async function alternarSeguir(uid) {
   }
 }
 
+// ══════════════════ ABRIR E FECHAR MODAIS COM ANIMAÇÃO ══════════════════
+function mostrarModal(modal) {
+  clearTimeout(modal.timerFechar);
+  modal.classList.remove("fechando");
+  modal.classList.add("aberto");
+}
+
+// toca a animação de saída e só depois esconde
+function esconderModal(modal) {
+  if (!modal.classList.contains("aberto") || modal.classList.contains("fechando")) return;
+  modal.classList.add("fechando");
+  modal.timerFechar = setTimeout(() => modal.classList.remove("aberto", "fechando"), 180);
+}
+
 // ══════════════════ MODAL DE TWEET / RESPOSTA ══════════════════
 window.abrirModal = function () {
   abrirComposer(null);
@@ -676,19 +848,32 @@ function abrirComposer(post) {
     avisoResposta.replaceChildren("Respondendo a ", el("b", null, "@" + autorDe(post).username));
     avisoResposta.hidden = false;
     tweet.placeholder = "Poste sua resposta";
+    document.getElementById("titulo-composer").textContent = "Responder";
     document.getElementById("texto-btn-postar").textContent = "Responder";
   } else {
     avisoResposta.hidden = true;
     tweet.placeholder = "O que está acontecendo?";
+    document.getElementById("titulo-composer").textContent = "Novo post";
     document.getElementById("texto-btn-postar").textContent = "Publicar";
   }
 
-  document.getElementById("modal").classList.add("aberto");
+  mostrarModal(document.getElementById("modal"));
+  window.atualizarContador();
   tweet.focus();
+  // o rascunho continua lá: o cursor vai para o fim do texto
+  tweet.setSelectionRange(tweet.value.length, tweet.value.length);
 }
 
+// Ctrl + Enter (ou Cmd + Enter no Mac) publica
+document.getElementById("tweet").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    window.postar();
+  }
+});
+
 window.fecharModal = function () {
-  document.getElementById("modal").classList.remove("aberto");
+  esconderModal(document.getElementById("modal"));
   respondendoA = null;
 };
 
@@ -704,21 +889,38 @@ document.addEventListener("keydown", (e) => {
   fecharModalPerfil();
 });
 
+const AVISAR_A_PARTIR_DE = 20;          // caracteres restantes em que o anel fica amarelo
+const VOLTA_DO_ANEL = 2 * Math.PI * 12;  // comprimento do círculo do contador (raio 12)
+let enviando = false;
+
+// Atualiza a altura da caixa, o anel do contador e o botão Publicar
 window.atualizarContador = function () {
-  const len = document.getElementById("tweet").value.length;
+  const tweet = document.getElementById("tweet");
+  const len = tweet.value.length;
+  const restantes = LIMITE_TWEET - len;
+
+  // a caixa cresce junto com o texto
+  tweet.style.height = "auto";
+  tweet.style.height = tweet.scrollHeight + "px";
+
   const contador = document.getElementById("contador");
-  contador.textContent = `${len} / ${LIMITE_TWEET}`;
-  contador.className = "char-count" +
-    (len >= LIMITE_TWEET ? " limite" : len >= LIMITE_TWEET - 14 ? " perto" : "");
+  contador.hidden = len === 0;
+  contador.classList.toggle("perto", restantes <= AVISAR_A_PARTIR_DE);
+  contador.classList.toggle("limite", restantes <= 0);
+  document.getElementById("contador-progresso").style.strokeDashoffset =
+    String(VOLTA_DO_ANEL * (1 - Math.min(len, LIMITE_TWEET) / LIMITE_TWEET));
+  document.getElementById("contador-num").textContent =
+    restantes <= AVISAR_A_PARTIR_DE ? String(restantes) : "";
+  document.getElementById("contador-leitor").textContent =
+    restantes <= AVISAR_A_PARTIR_DE ? `${restantes} caracteres restantes` : "";
+
+  document.getElementById("btn-postar").disabled = enviando || tweet.value.trim() === "";
 };
 
 window.postar = async function () {
   const texto = document.getElementById("tweet").value.trim();
 
-  if (!texto) {
-    alert("Escreva algo antes de postar!");
-    return;
-  }
+  if (!texto || enviando) return;
   if (!auth.currentUser) {
     alert("Faça login primeiro!");
     return;
@@ -735,19 +937,26 @@ window.postar = async function () {
   if (respondendoA) novo.respostaA = respondendoA.id;
 
   // Desativa o botão enquanto envia, para não publicar duas vezes
-  const botao = document.querySelector(".btn-postar");
-  botao.disabled = true;
+  enviando = true;
+  window.atualizarContador();
 
   try {
     await addDoc(collection(db, "posts"), novo);
     document.getElementById("tweet").value = "";
-    window.atualizarContador();
     window.fecharModal();
+    // a aba "Seguindo" não mostra os próprios posts: vai para "Para você",
+    // onde o post novo aparece no topo
+    if (!novo.respostaA && rotaAtual().tela === "feed" && abaFeed === "seguindo") {
+      abaFeed = "todos";
+      render();
+      window.scrollTo(0, 0);
+    }
   } catch (e) {
     console.error("Erro ao publicar:", e);
     alert("Não foi possível publicar: " + e.message);
   } finally {
-    botao.disabled = false;
+    enviando = false;
+    window.atualizarContador();
   }
 };
 
@@ -756,11 +965,16 @@ function atualizarTopo() {
   const perfil = meuPerfil();
   const link = document.getElementById("link-meu-perfil");
   link.href = "#/perfil/" + encodeURIComponent(meuUid);
-  link.replaceChildren(criarAvatar(perfil?.foto, 34));
+  link.replaceChildren(criarAvatar({ ...perfil, uid: meuUid }, 34));
 
-  document.getElementById("usuario-logado").textContent = perfil
-    ? (perfil.nome ? `${perfil.nome} @${perfil.username}` : "@" + perfil.username)
-    : "";
+  // foto e nome na caixa de postar
+  document.getElementById("composer-avatar").replaceChildren(criarAvatar({ ...perfil, uid: meuUid }, 44));
+  const quem = document.getElementById("usuario-logado");
+  if (perfil) {
+    quem.replaceChildren(el("b", null, perfil.nome || perfil.username), el("span", null, " @" + perfil.username));
+  } else {
+    quem.replaceChildren();
+  }
 }
 
 // Contas criadas enquanto o banco estava bloqueado ficaram sem perfil:
@@ -797,20 +1011,36 @@ function abrirEditarPerfil(completar = false) {
   const modal = document.getElementById("modal-perfil");
   modal.dataset.completar = completar ? "1" : "";
   document.getElementById("aviso-perfil").hidden = !completar;
-  modal.classList.add("aberto");
+  mostrarModal(modal);
   document.getElementById("edit-nome").focus();
 }
 
 function fecharModalPerfil() {
   const modal = document.getElementById("modal-perfil");
-  modal.classList.remove("aberto");
+  esconderModal(modal);
   modal.dataset.completar = "";
 }
 window.fecharModalPerfil = fecharModalPerfil;
 
+let fotoNaPrevia = null;
+
 function mostrarPreviewFoto(foto) {
-  document.getElementById("preview-foto").replaceChildren(criarAvatar(foto, 80));
-  document.getElementById("btn-remover-foto").hidden = !foto;
+  fotoNaPrevia = foto || null;
+  const pessoa = {
+    uid: meuUid,
+    foto: fotoNaPrevia,
+    nome: document.getElementById("edit-nome").value,
+    username: document.getElementById("edit-username").value
+  };
+  document.getElementById("preview-foto").replaceChildren(criarAvatar(pessoa, 80));
+  document.getElementById("btn-remover-foto").hidden = !fotoNaPrevia;
+}
+
+// sem foto, a prévia acompanha a inicial enquanto a pessoa digita o nome
+for (const id of ["edit-nome", "edit-username"]) {
+  document.getElementById(id).addEventListener("input", () => {
+    if (!fotoNaPrevia) mostrarPreviewFoto(null);
+  });
 }
 
 window.escolherFoto = async function (e) {

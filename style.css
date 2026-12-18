@@ -1,6 +1,8 @@
 /* largura máxima do conteúdo (usada pelo .infocontainer) */
 :root {
   --largura-conteudo: 680px;
+  /* altura da barra do topo, já contando a borda de baixo (1px) */
+  --altura-topo: 66px;
 }
 
 * {
@@ -69,76 +71,273 @@ body {
   border: 0;
 }
 
+/* ══════════════════ LOGIN / CADASTRO ══════════════════ */
 #pagina-login {
   display: flex;
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: #000000;
-background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%);
+  padding: 32px 20px;
+  color: #e7e9ea;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(29, 155, 240, 0.18), transparent 40%),
+    radial-gradient(circle at 85% 85%, rgba(120, 86, 255, 0.16), transparent 40%),
+    #000;
 }
 
-/* caixa de login */
-.login-box {
-  backdrop-filter: saturate(180%) blur (20px);
-  background-color: rgba(0, 0, 0, 0.7);
-  padding: 40px 32px;
-  border-radius: 30px;
-  border: 0.7px solid grey;
-  width: 360px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-  text-align: center;
-}
-
-.login-box .logo {
-  font-size: 2.5rem;
-  color: white;
-  margin-bottom: 8px;
-}
-
-.login-box h1 {
-  text-align: center;
-  font-size: 1.4rem;
-  color: white;
-  margin-bottom: 24px;
-}
-
-.login-box input {
+/* no computador: logo grande à esquerda, formulário à direita */
+.login-layout {
   width: 100%;
-  padding: 12px 14px;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  margin-bottom: 12px;
-  transition: border 0.2s;
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
 }
 
-.login-box input:focus {
+.login-marca {
+  display: flex;
+  justify-content: center;
+  font-size: clamp(180px, 24vw, 320px);
+  color: #e7e9ea;
+  filter: drop-shadow(0 0 40px rgba(29, 155, 240, 0.35));
+  animation: flutuar 6s ease-in-out infinite;
+}
+
+@keyframes flutuar {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-10px); }
+}
+
+.login-painel {
+  width: 100%;
+  max-width: 420px;
+}
+
+.login-titulo {
+  font-size: clamp(36px, 5vw, 60px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -1px;
+  margin-bottom: 18px;
+}
+
+.login-sub {
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: bold;
+  margin-bottom: 28px;
+}
+
+.login-sub b {
+  background: linear-gradient(90deg, #1d9bf0, #a78bfa);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* seletor "Criar conta | Entrar" */
+.login-abas {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  background: #16181c;
+  border: 1px solid #2f3336;
+  border-radius: 9999px;
+}
+
+.login-aba {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 9999px;
+  background: none;
+  color: #71767b;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.login-aba:hover {
+  color: #e7e9ea;
+}
+
+/* o fundo claro da aba ativa é a "pílula" que desliza (ver TRANSIÇÕES) */
+.login-aba.ativa {
+  color: #0f1419;
+}
+
+/* campos com o rótulo dentro, que sobe quando a pessoa digita */
+.campo-flutuante {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.campo-flutuante input {
+  width: 100%;
+  height: 58px;
+  padding: 24px 12px 8px;
+  background: #000;
+  border: 1px solid #333639;
+  border-radius: 6px;
+  color: #e7e9ea;
+  font-size: 17px;
+  font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo-flutuante.com-botao input {
+  padding-right: 52px;
+}
+
+.campo-flutuante label {
+  position: absolute;
+  left: 13px;
+  top: 19px;
+  max-width: calc(100% - 26px);
+  color: #71767b;
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: top 0.15s, font-size 0.15s, color 0.15s;
+}
+
+.campo-flutuante input:focus {
   outline: none;
-  border-color: #1da1f2;
+  border-color: #1d9bf0;
+  box-shadow: 0 0 0 1px #1d9bf0;
+}
+
+.campo-flutuante input:focus + label,
+.campo-flutuante input:not(:placeholder-shown) + label {
+  top: 8px;
+  font-size: 13px;
+}
+
+/* regra separada: um seletor desconhecido invalidaria a lista inteira */
+.campo-flutuante input:-webkit-autofill + label {
+  top: 8px;
+  font-size: 13px;
+}
+
+.campo-flutuante input:focus + label {
+  color: #1d9bf0;
+}
+
+/* o preenchimento automático do navegador não pinta o campo de branco */
+.campo-flutuante input:-webkit-autofill {
+  -webkit-text-fill-color: #e7e9ea;
+  caret-color: #e7e9ea;
+  transition: background-color 600000s 0s;
+}
+
+.btn-ver-senha {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #71767b;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.btn-ver-senha:hover {
+  background: rgba(231, 233, 234, 0.1);
+  color: #e7e9ea;
+}
+
+/* nome e @ só aparecem no modo "Criar conta" */
+#campos-cadastro {
+  overflow: hidden;
+  max-height: 160px;
+  opacity: 1;
+  transition: max-height 0.3s ease, opacity 0.3s ease;
+}
+
+#campos-cadastro.oculto {
+  max-height: 0;
+  opacity: 0;
+  visibility: hidden; /* some também da navegação pelo Tab */
+  transition: max-height 0.3s ease, opacity 0.3s ease, visibility 0s 0.3s;
+}
+
+.login-erro {
+  margin: 2px 0 12px;
+  color: #f4212e;
+  font-size: 14px;
 }
 
 .btn-login {
   width: 100%;
-  padding: 12px;
-  background: #1da1f2;
-  color: white;
+  height: 50px;
+  margin-top: 6px;
   border: none;
-  border-radius: 8px;
-  font-size: 1rem;
+  border-radius: 9999px;
+  background: #1d9bf0;
+  color: #fff;
+  font-size: 16px;
   font-weight: bold;
   cursor: pointer;
-  transition: background 0.2s;
+  box-shadow: 0 8px 24px rgba(29, 155, 240, 0.25);
+  transition: background 0.2s, transform 0.1s;
 }
 
 .btn-login:hover {
-  background: #0d8bd9;
+  background: #1a8cd8;
+}
+
+.btn-login:active {
+  transform: scale(0.98);
+}
+
+.btn-login:disabled {
+  opacity: 0.7;
+  cursor: default;
 }
 
 .login-hint {
-  margin-top: 14px;
-  font-size: 0.82rem;
-  color: #888;
+  margin-top: 18px;
+  color: #71767b;
+  font-size: 15px;
+}
+
+.login-hint a {
+  color: #1d9bf0;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.login-hint a:hover {
+  text-decoration: underline;
+}
+
+/* celular e telas estreitas: uma coluna, com o logo pequeno em cima */
+@media (max-width: 860px) {
+  .login-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 20px;
+  }
+
+  .login-marca {
+    font-size: 52px;
+    filter: none;
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-marca {
+    animation: none;
+  }
 }
 
 /* div autoexplicativa */
@@ -150,15 +349,17 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 /* o pai (.topbar) leva o fundo preto e a borda de ponta a ponta... */
 .topbar {
   background: black;
-  border-bottom: 0.7px solid #262626;
+  border-bottom: 1px solid #262626;
   position: sticky;
   top: 0;
   z-index: 100;
 }
 
-/* ...e a div filha organiza os ícones dentro da largura do conteúdo */
+/* ...e a div filha organiza os ícones dentro da largura do conteúdo.
+   Altura fixa: assim as abas "grudam" exatamente embaixo dela */
 .topbar-conteudo {
-  padding: 14px 20px;
+  height: calc(var(--altura-topo) - 1px);
+  padding: 0 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -195,7 +396,7 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 /* coluna do feed (div filha do .infocontainer) */
 .feed-coluna {
   display: flow-root; /* segura a margem da mensagem "Nenhum post" aqui dentro */
-  min-height: calc(100vh - 66px);
+  min-height: calc(100vh - var(--altura-topo));
   border-left: 0.7px solid #262626;
   border-right: 0.7px solid #262626;
 }
@@ -231,20 +432,25 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
   background: #1a1a1a;
 }
 
-.avatar-icone {
+/* sem foto: inicial do nome num círculo colorido (a cor vem do app.js) */
+.avatar-letra {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #e8e8e8;
-  font-size: var(--tam, 40px);
+  color: #fff;
+  font-size: calc(var(--tam, 40px) * 0.45);
+  font-weight: 700;
   line-height: 1;
+  user-select: none;
 }
 
 /* ── abas do feed e cabeçalho das telas de perfil/post ── */
+/* gruda 1px "por baixo" da borda do topo: com zoom ou telas de alta
+   densidade, a soma das alturas pode arredondar e abrir uma fresta */
 .abas,
 .cabecalho-view {
   position: sticky;
-  top: 66px;
+  top: calc(var(--altura-topo) - 1px);
   z-index: 50;
   background: rgba(5, 5, 5, 0.85);
   backdrop-filter: blur(10px);
@@ -748,39 +954,6 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
   color: #e0245e;
 }
 
-.char-count {
-  font-size: 0.78rem;
-  color: #aaa;
-  text-align: right;
-}
-
-.char-count.perto  { color: #f4900c; }
-.char-count.limite { color: #e0245e; }
-
-/* login/cadastro */
-#campos-cadastro {
-  overflow: hidden;
-  transition: max-height 0.3s ease, opacity 0.3s ease;
-  max-height: 200px;
-  opacity: 1;
-}
-
-#campos-cadastro.oculto {
-  max-height: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.login-hint a {
-  color: #1da1f2;
-  text-decoration: none;
-  font-weight: bold;
-}
-
-.login-hint a:hover {
-  text-decoration: underline;
-}
-
 /* ── modais: resposta e editar perfil ── */
 .modal-box {
   max-height: 92vh;
@@ -868,8 +1041,8 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 }
 
 .btn-postar:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* botão X de fechar os modais */
@@ -894,4 +1067,442 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 
 .btn-fechar:focus-visible {
   outline: 2px solid #1da1f2;
+}
+
+/* ── abas do perfil (Posts / Retweets / Respostas) ──
+   não grudam no topo: o cabeçalho com o nome já gruda ali */
+.abas-perfil {
+  position: static;
+  background: none;
+  backdrop-filter: none;
+}
+
+/* ── caixa "O que está acontecendo?" no topo do feed ── */
+.caixa-postar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  background: none;
+  border: none;
+  border-bottom: 0.7px solid #262626;
+  text-align: left;
+  cursor: text;
+  transition: background 0.2s;
+}
+
+.caixa-postar:hover {
+  background: #0c0c0c;
+}
+
+.caixa-postar-texto {
+  flex: 1;
+  color: #71767b;
+  font-size: 19px;
+}
+
+.caixa-postar-botao {
+  background: #1d9bf0;
+  color: #fff;
+  font-weight: bold;
+  font-size: 15px;
+  padding: 9px 18px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+/* ── caixa de postar (modal) ── */
+.modal-box.composer {
+  gap: 6px;
+  padding: 12px 16px 16px;
+}
+
+.composer-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.composer-titulo {
+  color: #e7e9ea;
+  font-size: 17px;
+}
+
+.composer .respondendo-a {
+  padding-left: 56px;
+}
+
+.composer-corpo {
+  display: flex;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+.composer-campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.composer-quem {
+  color: #e7e9ea;
+  font-size: 15px;
+}
+
+.composer-quem span {
+  color: #71767b;
+}
+
+.modal-box.composer textarea {
+  display: block;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+  padding: 8px 0 4px;
+  color: #e7e9ea;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1.35;
+  height: auto;
+  min-height: 96px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.modal-box.composer textarea::placeholder {
+  color: #71767b;
+}
+
+.composer-publico {
+  color: #1d9bf0;
+  font-size: 14px;
+  font-weight: bold;
+  padding: 0 0 10px 56px;
+  border-bottom: 1px solid #2f3336;
+}
+
+.composer-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.composer-dica {
+  color: #71767b;
+  font-size: 13px;
+}
+
+.composer-acoes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.modal-box.composer .btn-postar {
+  flex: none;
+  padding: 9px 22px;
+  border-radius: 9999px;
+  font-size: 15px;
+}
+
+/* anel do contador de caracteres */
+.contador {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.contador svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  /* anel pequeno; perto do limite ele cresce para caber o número */
+  scale: 0.75;
+  transition: scale 0.2s;
+}
+
+.contador.perto svg {
+  scale: 1;
+}
+
+.contador circle {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.contador-fundo {
+  stroke: #2f3336;
+}
+
+.contador-progresso {
+  stroke: #1d9bf0;
+  stroke-dasharray: 75.4; /* 2 × π × 12 */
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.15s, stroke 0.2s;
+}
+
+.contador.perto .contador-progresso  { stroke: #ffd400; }
+.contador.limite .contador-progresso { stroke: #f4212e; }
+
+.contador-num {
+  position: relative;
+  color: #71767b;
+  font-size: 12px;
+}
+
+.contador.limite .contador-num {
+  color: #f4212e;
+}
+
+@media (max-width: 500px) {
+  .composer-dica {
+    display: none;
+  }
+
+  .caixa-postar-texto {
+    font-size: 16px;
+  }
+}
+
+/* ── no computador, os modais ficam centralizados (no celular sobem de baixo) ── */
+@keyframes surgir {
+  from { opacity: 0; transform: translateY(16px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (min-width: 700px) {
+  .modal-overlay {
+    align-items: flex-start;
+    padding: 8vh 16px 16px;
+  }
+
+  .modal-box {
+    max-width: 600px;
+    max-height: 84vh;
+    border-radius: 16px;
+    border-bottom: 1px solid #2f3336;
+    animation: surgir 0.2s ease;
+  }
+}
+
+/* ══════════════════ TRANSIÇÕES ══════════════════
+   Todas com a mesma curva e durações curtas (150–350ms), para o site
+   inteiro "andar" no mesmo ritmo. Quem pede menos movimento no sistema
+   (prefers-reduced-motion) fica sem elas: ver o fim desta seção. */
+:root {
+  --suave: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes telaEntra {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* login ↔ feed. No feed é só fade: mover a página inteira (transform)
+   faria o botão flutuante, que é position: fixed, pular durante a animação */
+@keyframes aparecer {
+  from { opacity: 0; }
+}
+
+#pagina-feed {
+  animation: aparecer 0.35s var(--suave);
+}
+
+#pagina-login {
+  animation: telaEntra 0.35s var(--suave);
+}
+
+/* troca de tela ou de aba (feed, perfil, post) */
+#conteudo.trocando {
+  animation: telaEntra 0.3s var(--suave);
+}
+
+/* o sublinhado azul da aba ativa cresce a partir do centro */
+@keyframes sublinhar {
+  from { width: 0; }
+}
+
+#conteudo.trocando .aba.ativa::after {
+  animation: sublinhar 0.3s var(--suave);
+}
+
+.aba {
+  transition: background 0.2s, color 0.2s;
+}
+
+/* mensagens de "nada por aqui" */
+.feed-vazio {
+  animation: telaEntra 0.4s var(--suave);
+}
+
+/* curtir e retuitar: o ícone encolhe ao tocar e dá um pulo ao ativar */
+.acao i {
+  transition: transform 0.15s var(--suave);
+}
+
+.acao:active i {
+  transform: scale(0.85);
+}
+
+@keyframes pulo {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.35); }
+  65%  { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+.acao.pulo i {
+  animation: pulo 0.45s var(--suave);
+}
+
+/* botões "afundam" um pouco ao clicar */
+.btn-perfil,
+.btn-postar,
+.caixa-postar-botao,
+.btn-voltar,
+.btn-fechar,
+.btn-logout {
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.12s var(--suave), opacity 0.2s;
+}
+
+.btn-perfil:active,
+.btn-postar:not(:disabled):active,
+.caixa-postar:active .caixa-postar-botao,
+.btn-voltar:active,
+.btn-fechar:active,
+.btn-logout:active,
+.fab:active {
+  transform: scale(0.94);
+}
+
+.caixa-postar-botao {
+  transition: background 0.2s, transform 0.12s var(--suave);
+}
+
+.caixa-postar:hover .caixa-postar-botao {
+  background: #1a8cd8;
+}
+
+/* fotos e logo reagem ao passar o mouse */
+.avatar {
+  transition: filter 0.2s;
+}
+
+.post-avatar:hover .avatar,
+.brand:hover .avatar {
+  filter: brightness(1.15);
+}
+
+.logo {
+  transition: transform 0.25s var(--suave);
+}
+
+.logo:hover {
+  transform: scale(1.08);
+}
+
+/* modais: o fundo aparece suave e a caixa sobe (celular) ou surge (computador);
+   ao fechar, o caminho inverso */
+@keyframes fundoAparece {
+  from { opacity: 0; }
+}
+
+@keyframes fundoSome {
+  to { opacity: 0; }
+}
+
+@keyframes descer {
+  to { transform: translateY(100%); }
+}
+
+@keyframes sumir {
+  to { opacity: 0; transform: translateY(16px) scale(0.98); }
+}
+
+.modal-overlay.aberto {
+  animation: fundoAparece 0.2s ease;
+}
+
+.modal-box {
+  animation-timing-function: var(--suave);
+}
+
+.modal-overlay.fechando {
+  animation: fundoSome 0.18s ease forwards;
+}
+
+.modal-overlay.fechando .modal-box {
+  animation: descer 0.18s ease forwards;
+}
+
+@media (min-width: 700px) {
+  .modal-overlay.fechando .modal-box {
+    animation: sumir 0.18s ease forwards;
+  }
+}
+
+/* login: a pílula clara desliza entre "Criar conta" e "Entrar" */
+.login-abas {
+  position: relative;
+}
+
+.login-abas::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  background: #e7e9ea;
+  border-radius: 9999px;
+  transition: transform 0.3s var(--suave);
+}
+
+.login-abas.modo-login::before {
+  transform: translateX(calc(100% + 4px));
+}
+
+.login-aba {
+  position: relative;
+  z-index: 1;
+}
+
+/* a mensagem de erro do login chega com um leve tremor */
+@keyframes tremer {
+  0%, 100% { transform: none; opacity: 1; }
+  0%       { opacity: 0; }
+  25%      { transform: translateX(-4px); }
+  50%      { transform: translateX(4px); }
+  75%      { transform: translateX(-2px); }
+}
+
+.login-erro {
+  animation: tremer 0.35s var(--suave);
+}
+
+.btn-login {
+  transition: background 0.2s, transform 0.12s var(--suave), box-shadow 0.2s, opacity 0.2s;
+}
+
+.btn-login:hover {
+  box-shadow: 0 10px 28px rgba(29, 155, 240, 0.35);
+}
+
+/* quem pede menos movimento no sistema fica sem animações */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

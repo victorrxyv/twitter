@@ -17,32 +17,59 @@
   </div>
 
   <main id="pagina-login">
+    <div class="login-layout">
 
-    <section class="login-box" aria-label="Área de login">
-      <p class="logo" aria-hidden="true"><i class="fa-brands fa-x-twitter"></i></p>
-      <h1>Entrar no <i>Shaolean Hub</i></h1>
-
-      <!-- Campos só de cadastro -->
-      <div id="campos-cadastro">
-        <label for="nome" class="sr-only">Nome de exibição</label>
-        <input id="nome" type="text" placeholder="Nome de exibição" autocomplete="name">
-
-        <label for="username" class="sr-only">Nome de usuário</label>
-        <input id="username" type="text" placeholder="@username" autocomplete="username">
+      <!-- logo grande (no celular fica pequeno, em cima) -->
+      <div class="login-marca" aria-hidden="true">
+        <i class="fa-brands fa-x-twitter"></i>
       </div>
 
-      <label for="email" class="sr-only">Email</label>
-      <input id="email" type="email" placeholder="Email" autocomplete="email">
+      <section class="login-painel" aria-labelledby="login-titulo">
+        <h1 class="login-titulo" id="login-titulo">O que está rolando agora</h1>
+        <p class="login-sub">Entre no <b>Shaolean Hub</b> hoje.</p>
 
-      <label for="senha" class="sr-only">Senha</label>
-      <input id="senha" type="password" placeholder="Senha" autocomplete="current-password">
+        <div class="login-abas">
+          <button type="button" class="login-aba ativa" id="aba-cadastro" aria-pressed="true" onclick="definirModo('cadastro')">Criar conta</button>
+          <button type="button" class="login-aba" id="aba-login" aria-pressed="false" onclick="definirModo('login')">Entrar</button>
+        </div>
 
-      <button class="btn-login" id="btn-acao" onclick="login()">Cadastrar</button>
-      <p class="login-hint">
-        Já tem uma conta?
-        <a href="#" id="link-alternar" onclick="alternarModo(event)">Entrar</a>
-      </p>
-    </section>
+        <!-- form: o Enter envia, e o navegador oferece salvar a senha -->
+        <form class="login-form" id="form-login" onsubmit="login(event)" novalidate>
+          <!-- campos só de cadastro -->
+          <div id="campos-cadastro">
+            <div class="campo-flutuante">
+              <input id="nome" type="text" placeholder=" " maxlength="50" autocomplete="name">
+              <label for="nome">Nome de exibição</label>
+            </div>
+            <div class="campo-flutuante">
+              <input id="username" type="text" placeholder=" " maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false">
+              <label for="username">Nome de usuário (ex.: shaolean)</label>
+            </div>
+          </div>
+
+          <div class="campo-flutuante">
+            <input id="email" type="email" placeholder=" " autocomplete="email" autocapitalize="none" spellcheck="false">
+            <label for="email">Email</label>
+          </div>
+          <div class="campo-flutuante com-botao">
+            <input id="senha" type="password" placeholder=" " autocomplete="new-password">
+            <label for="senha">Senha</label>
+            <button type="button" class="btn-ver-senha" id="btn-ver-senha" onclick="alternarSenha()" aria-label="Mostrar senha">
+              <i class="fa-regular fa-eye" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <p class="login-erro" id="login-erro" role="alert" hidden></p>
+
+          <button type="submit" class="btn-login" id="btn-acao">Criar conta</button>
+        </form>
+
+        <p class="login-hint">
+          <span id="texto-alternar">Já tem uma conta?</span>
+          <a href="#" id="link-alternar" onclick="alternarModo(event)">Entrar</a>
+        </p>
+      </section>
+    </div>
   </main>
 
  <div id="pagina-feed">
@@ -66,8 +93,8 @@
 
     <div class="fab-area infocontainer">
       <div class="fab-conteudo">
-        <button class="fab" id="fab" onclick="abrirModal()" aria-label="Novo tweet">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <button class="fab" id="fab" onclick="abrirModal()" aria-label="Novo post">
+          <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
         </button>
       </div>
     </div>
@@ -80,36 +107,55 @@
     aria-modal: indica que o foco deve ficar dentro do modal
     aria-labelledby: associa o título ao modal
   -->
-  <div class="modal-overlay" id="modal" onclick="fecharModalFora(event)" role="dialog" aria-modal="true" aria-labelledby="usuario-logado">
-    <article class="modal-box">
-      <div class="modal-box-header">
-        <h4 class="user-info"><span id="usuario-logado"></span></h4>
+  <div class="modal-overlay" id="modal" onclick="fecharModalFora(event)" role="dialog" aria-modal="true" aria-labelledby="titulo-composer">
+    <article class="modal-box composer">
+      <div class="composer-topo">
         <button type="button" class="btn-fechar" onclick="fecharModal()" aria-label="Fechar">
           <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
+        <h4 class="composer-titulo" id="titulo-composer">Novo post</h4>
       </div>
+
       <!-- aparece só quando o tweet é uma resposta -->
       <p class="respondendo-a" id="respondendo-a" hidden></p>
-      <label for="tweet" class="sr-only">Texto do tweet</label>
-      <textarea
-        id="tweet"
-        placeholder="O que está acontecendo?"
-        maxlength="144"
-        oninput="atualizarContador()"
-        aria-describedby="contador"
-      ></textarea>
 
-      <!--
-        aria-live: anuncia mudanças em tempo real para leitores de tela
-        aria-atomic: lê o conteúdo completo a cada atualização
-      -->
-      <p class="char-count" id="contador" aria-live="polite" aria-atomic="true">0 / 144</p>
+      <div class="composer-corpo">
+        <span id="composer-avatar"></span>
+        <div class="composer-campo">
+          <p class="composer-quem" id="usuario-logado"></p>
+          <label for="tweet" class="sr-only">Texto do post</label>
+          <textarea
+            id="tweet"
+            rows="3"
+            placeholder="O que está acontecendo?"
+            maxlength="144"
+            oninput="atualizarContador()"
+            aria-describedby="contador-leitor"
+          ></textarea>
+        </div>
+      </div>
 
-      <footer class="modal-actions">
-        <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
-        <button class="btn-postar" onclick="postar()">
-          <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> <span id="texto-btn-postar">Publicar</span>
-        </button>
+      <p class="composer-publico">
+        <i class="fa-solid fa-earth-americas" aria-hidden="true"></i> Todos podem ver e responder
+      </p>
+
+      <footer class="composer-rodape">
+        <span class="composer-dica">Ctrl + Enter para publicar</span>
+        <div class="composer-acoes">
+          <!-- anel que enche conforme o texto chega ao limite de caracteres -->
+          <div class="contador" id="contador" hidden>
+            <svg viewBox="0 0 30 30" aria-hidden="true">
+              <circle class="contador-fundo" cx="15" cy="15" r="12"></circle>
+              <circle class="contador-progresso" id="contador-progresso" cx="15" cy="15" r="12"></circle>
+            </svg>
+            <span class="contador-num" id="contador-num"></span>
+          </div>
+          <!-- aria-live: o leitor de tela avisa quando estiver perto do limite -->
+          <span class="sr-only" id="contador-leitor" aria-live="polite"></span>
+          <button type="button" class="btn-postar" id="btn-postar" onclick="postar()" disabled>
+            <span id="texto-btn-postar">Publicar</span>
+          </button>
+        </div>
       </footer>
     </article>
   </div>
