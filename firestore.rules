@@ -55,13 +55,18 @@ service cloud.firestore {
     }
 
     // ── Posts ──
-    // tipo 'post': post normal, ou resposta quando tem "respostaA" (id do post respondido)
+    // tipo 'post': post normal, ou resposta quando tem "respostaA" (id do post respondido).
+    // Pode ter uma imagem JPEG (data URL) e, com imagem, o texto pode ficar vazio.
     function postValido() {
       return request.resource.data.tipo == 'post'
-        && request.resource.data.keys().hasOnly(['tipo', 'uid', 'texto', 'data', 'respostaA', 'curtidoPor', 'retweetadoPor'])
+        && request.resource.data.keys().hasOnly(['tipo', 'uid', 'texto', 'data', 'respostaA', 'curtidoPor', 'retweetadoPor', 'imagem'])
         && request.resource.data.texto is string
-        && request.resource.data.texto.size() > 0
         && request.resource.data.texto.size() <= 144
+        && (request.resource.data.texto.size() > 0 || 'imagem' in request.resource.data)
+        && (!('imagem' in request.resource.data)
+            || (request.resource.data.imagem is string
+                && request.resource.data.imagem.size() <= 500000
+                && request.resource.data.imagem.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
         && request.resource.data.get('curtidoPor', []).size() == 0
         && request.resource.data.get('retweetadoPor', []).size() == 0
         && (!('respostaA' in request.resource.data)

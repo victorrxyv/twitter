@@ -132,6 +132,13 @@
             oninput="atualizarContador()"
             aria-describedby="contador-leitor"
           ></textarea>
+          <!-- prévia da imagem escolhida -->
+          <div class="previa-imagem" id="previa-imagem" hidden>
+            <img id="previa-img" alt="Imagem escolhida">
+            <button type="button" class="btn-remover-imagem" onclick="removerImagem()" aria-label="Remover imagem">
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -140,7 +147,14 @@
       </p>
 
       <footer class="composer-rodape">
-        <span class="composer-dica">Ctrl + Enter para publicar</span>
+        <div class="composer-ferramentas">
+          <label class="btn-ferramenta" title="Adicionar imagem">
+            <i class="fa-regular fa-image" aria-hidden="true"></i>
+            <span class="sr-only">Adicionar imagem</span>
+            <input type="file" id="input-imagem" accept="image/*" hidden onchange="escolherImagem(event)">
+          </label>
+          <span class="composer-dica">Ctrl + Enter para publicar</span>
+        </div>
         <div class="composer-acoes">
           <!-- anel que enche conforme o texto chega ao limite de caracteres -->
           <div class="contador" id="contador" hidden>
@@ -200,17 +214,13 @@
     </article>
   </div>
 
-<div vw class="enabled">
-  <div vw-access-button class="active"></div>
-  <div vw-plugin-wrapper>
-    <div class="vw-plugin-top-wrapper"></div>
+  <!-- ══════════════════ IMAGEM AMPLIADA ══════════════════ -->
+  <div class="modal-overlay visor-imagem" id="visor-imagem" onclick="fecharVisor()" role="dialog" aria-modal="true" aria-label="Imagem ampliada">
+    <button type="button" class="btn-fechar visor-fechar" onclick="fecharVisor()" aria-label="Fechar">
+      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+    </button>
+    <img id="visor-img" alt="">
   </div>
-</div>
-
-<script src="https://vlibras.gov.br/app/vlibras-plugin.js"></script>
-<script>
-  new window.VLibras.Widget('https://vlibras.gov.br/app');
-</script>
 
   <script type="module" src="app.js"></script>
 </body>

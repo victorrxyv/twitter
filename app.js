@@ -718,7 +718,20 @@ function criarItemPost(entrada, ctx, { destaque = false } = {}) {
     principal.append(emResposta);
   }
 
-  principal.append(el("p", "post-texto", p.texto ?? ""));
+  if (p.texto) principal.append(el("p", "post-texto", p.texto));
+  if (typeof p.imagem === "string" && p.imagem.startsWith("data:image/jpeg;base64,")) {
+    const img = el("img", "post-imagem");
+    img.src = p.imagem;
+    img.alt = "Imagem do post";
+    img.loading = "lazy";
+    // imagem corrompida: some em vez de mostrar o ícone de imagem quebrada
+    img.addEventListener("error", () => img.remove());
+    img.addEventListener("click", (e) => {
+      e.stopPropagation();
+      abrirVisor(p.imagem);
+    });
+    principal.append(img);
+  }
   if (destaque && p.data?.toDate) principal.append(criarTempo(p.data.toDate(), true));
   principal.append(criarAcoes(p, ctx));
 
@@ -885,6 +898,7 @@ window.fecharModalFora = function (e) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  window.fecharVisor();
   window.fecharModal();
   fecharModalPerfil();
 });
@@ -892,6 +906,7 @@ document.addEventListener("keydown", (e) => {
 const AVISAR_A_PARTIR_DE = 20;          // caracteres restantes em que o anel fica amarelo
 const VOLTA_DO_ANEL = 2 * Math.PI * 12;  // comprimento do círculo do contador (raio 12)
 let enviando = false;
+let imagemDoPost = null; // data URL JPEG da imagem escolhida, ou null
 
 // Atualiza a altura da caixa, o anel do contador e o botão Publicar
 window.atualizarContador = function () {
@@ -914,13 +929,13 @@ window.atualizarContador = function () {
   document.getElementById("contador-leitor").textContent =
     restantes <= AVISAR_A_PARTIR_DE ? `${restantes} caracteres restantes` : "";
 
-  document.getElementById("btn-postar").disabled = enviando || tweet.value.trim() === "";
+  document.getElementById("btn-postar").disabled = enviando || (tweet.value.trim() === "" && !imagemDoPost);
 };
 
 window.postar = async function () {
   const texto = document.getElementById("tweet").value.trim();
 
-  if (!texto || enviando) return;
+  if ((!texto && !imagemDoPost) || enviando) return;
   if (!auth.currentUser) {
     alert("Faça login primeiro!");
     return;
@@ -935,6 +950,7 @@ window.postar = async function () {
     retweetadoPor: []
   };
   if (respondendoA) novo.respostaA = respondendoA.id;
+  if (imagemDoPost) novo.imagem = imagemDoPost;
 
   // Desativa o botão enquanto envia, para não publicar duas vezes
   enviando = true;
@@ -943,6 +959,7 @@ window.postar = async function () {
   try {
     await addDoc(collection(db, "posts"), novo);
     document.getElementById("tweet").value = "";
+    window.removerImagem();
     window.fecharModal();
     // a aba "Seguindo" não mostra os próprios posts: vai para "Para você",
     // onde o post novo aparece no topo
@@ -958,6 +975,73 @@ window.postar = async function () {
     enviando = false;
     window.atualizarContador();
   }
+};
+
+// ══════════════════ IMAGEM NO POST ══════════════════
+// Sem o Firebase Storage (exige o plano pago Blaze), a imagem vai dentro do
+// próprio post, reduzida para no máximo 1080px e uns 300 KB
+const LADO_MAXIMO_IMAGEM = 1080;
+const TAMANHO_MAXIMO_IMAGEM = 400000; // caracteres do data URL (as regras aceitam até 500 mil)
+
+async function reduzirImagem(arquivo) {
+  const imagem = await createImageBitmap(arquivo);
+  let escala = Math.min(1, LADO_MAXIMO_IMAGEM / Math.max(imagem.width, imagem.height));
+  try {
+    // tenta qualidades menores e, se não bastar, diminui o tamanho
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(imagem.width * escala));
+      canvas.height = Math.max(1, Math.round(imagem.height * escala));
+      const contexto = canvas.getContext("2d");
+      contexto.fillStyle = "#ffffff"; // fundo para imagens com transparência
+      contexto.fillRect(0, 0, canvas.width, canvas.height);
+      contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+      for (const qualidade of [0.82, 0.7, 0.55]) {
+        const url = canvas.toDataURL("image/jpeg", qualidade);
+        if (url.length <= TAMANHO_MAXIMO_IMAGEM) return url;
+      }
+      escala *= 0.7;
+    }
+  } finally {
+    imagem.close?.();
+  }
+  throw new Error("Imagem grande demais mesmo depois de reduzida");
+}
+
+window.escolherImagem = async function (e) {
+  const arquivo = e.target.files[0];
+  e.target.value = "";
+  if (!arquivo) return;
+  if (!arquivo.type.startsWith("image/")) {
+    alert("Escolha um arquivo de imagem.");
+    return;
+  }
+  try {
+    imagemDoPost = await reduzirImagem(arquivo);
+    document.getElementById("previa-img").src = imagemDoPost;
+    document.getElementById("previa-imagem").hidden = false;
+  } catch (erro) {
+    console.error("Erro ao abrir a imagem:", erro);
+    alert("Não foi possível usar essa imagem. Tente um JPG ou PNG.");
+  }
+  window.atualizarContador();
+};
+
+window.removerImagem = function () {
+  imagemDoPost = null;
+  document.getElementById("previa-imagem").hidden = true;
+  document.getElementById("previa-img").removeAttribute("src");
+  window.atualizarContador();
+};
+
+// visor: a imagem em tela cheia
+function abrirVisor(src) {
+  document.getElementById("visor-img").src = src;
+  mostrarModal(document.getElementById("visor-imagem"));
+}
+
+window.fecharVisor = function () {
+  esconderModal(document.getElementById("visor-imagem"));
 };
 
 // ══════════════════ TOPO E PERFIL DO USUÁRIO LOGADO ══════════════════
