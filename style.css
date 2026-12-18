@@ -191,6 +191,7 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 
 /* coluna do feed (div filha do .infocontainer) */
 .feed-coluna {
+  display: flow-root; /* segura a margem da mensagem "Nenhum post" aqui dentro */
   min-height: calc(100vh - 66px);
   border-left: 0.7px solid #262626;
   border-right: 0.7px solid #262626;
