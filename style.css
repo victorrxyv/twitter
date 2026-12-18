@@ -661,7 +661,7 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(91, 112, 131, 0.4);
   z-index: 300;
   justify-content: center;
   align-items: flex-end;
@@ -676,7 +676,9 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 .modal-box {
   display: flex;
   flex-direction: column;
-  background: #0a0a0a;
+  background: #16181c;
+  border: 1px solid #2f3336;
+  border-bottom: none;
   width: 100%;
   gap: 15px;
   max-width: 560px;
@@ -694,7 +696,7 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 
 .modal-box textarea {
   box-shadow: 0 2px 14px rgba(99, 99, 99, 0.3);
-  background-color: #0f0f0f;
+  background-color: #202327;
   border: none;
   color: white;
   width: 100%;
@@ -839,14 +841,14 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #888;
+  color: #a0a4a8;
   font-size: 13px;
 }
 
 .campo input,
 .campo textarea {
-  background: #0f0f0f;
-  border: 1px solid #333;
+  background: #202327;
+  border: 1px solid #3e4144;
   color: white;
   border-radius: 8px;
   padding: 10px 12px;
@@ -868,4 +870,28 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 .btn-postar:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+/* botão X de fechar os modais */
+.btn-fechar {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #e7e9ea;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-fechar:hover {
+  background: rgba(231, 233, 234, 0.1);
+}
+
+.btn-fechar:focus-visible {
+  outline: 2px solid #1da1f2;
 }

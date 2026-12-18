@@ -66,6 +66,7 @@ let abaFeed = "todos";           // "todos" (Para você) ou "seguindo"
 let respondendoA = null;         // post que está sendo respondido no modal
 let fotoEditada;                 // undefined = não mexeu; null = remover; string = foto nova
 let cadastroEmAndamento = false;
+let jaPediuPerfil = false;        // o pedido de completar o perfil já apareceu nesta sessão
 const jaExibidos = new Set();    // ids já desenhados (para animar só os novos)
 
 const meuPerfil = () => perfis.get(meuUid);
@@ -168,6 +169,7 @@ onAuthStateChanged(auth, (user) => {
     meuUid = null;
     // a próxima pessoa que entrar começa no feed, na aba "Para você"
     abaFeed = "todos";
+    jaPediuPerfil = false;
     history.replaceState(null, "", location.pathname + location.search);
     mostrarLogin();
   }
@@ -185,7 +187,7 @@ function mostrarLogin() {
   document.getElementById("pagina-feed").style.display = "none";
   document.getElementById("fab").style.display = "none";
   window.fecharModal();
-  fecharModalPerfil(true);
+  fecharModalPerfil();
 }
 
 // ══════════════════ DADOS EM TEMPO REAL ══════════════════
@@ -609,6 +611,7 @@ function botaoAcao(tipo, classeIcone, numero, ativo, rotulo, aoClicar) {
 
 // ══════════════════ AÇÕES ══════════════════
 async function alternarCurtida(p) {
+  if (faltaPerfil()) return;
   const curti = (p.curtidoPor || []).includes(meuUid);
   try {
     await updateDoc(doc(db, "posts", p.id), {
@@ -623,6 +626,7 @@ async function alternarCurtida(p) {
 // Retweet = um documento "rt_<meu uid>_<post>" + meu uid na lista do post original,
 // gravados juntos (writeBatch) para nunca ficarem desencontrados.
 async function alternarRetweet(p) {
+  if (faltaPerfil()) return;
   const retweetei = (p.retweetadoPor || []).includes(meuUid);
   const refOriginal = doc(db, "posts", p.id);
   const refRetweet = doc(db, "posts", `rt_${meuUid}_${p.id}`);
@@ -645,6 +649,7 @@ async function alternarRetweet(p) {
 }
 
 async function alternarSeguir(uid) {
+  if (faltaPerfil()) return;
   const sigo = (meuPerfil()?.seguindo || []).includes(uid);
   try {
     await updateDoc(doc(db, "usuarios", meuUid), {
@@ -662,6 +667,7 @@ window.abrirModal = function () {
 };
 
 function abrirComposer(post) {
+  if (faltaPerfil()) return;
   respondendoA = post;
   const tweet = document.getElementById("tweet");
   const avisoResposta = document.getElementById("respondendo-a");
@@ -758,15 +764,26 @@ function atualizarTopo() {
 }
 
 // Contas criadas enquanto o banco estava bloqueado ficaram sem perfil:
-// pede para completar antes de usar o resto.
+// pede para completar uma vez ao entrar (dá para fechar no X) e de novo
+// quando a pessoa tenta postar, responder ou seguir.
 function verificarPerfilCompleto() {
   if (!meuUid || !carregouPerfis || cadastroEmAndamento) return;
   const modal = document.getElementById("modal-perfil");
   if (!meuPerfil()) {
-    if (!modal.classList.contains("aberto")) abrirEditarPerfil(true);
+    if (!jaPediuPerfil && !modal.classList.contains("aberto")) {
+      jaPediuPerfil = true;
+      abrirEditarPerfil(true);
+    }
   } else if (modal.dataset.completar) {
-    fecharModalPerfil(true);
+    fecharModalPerfil();
   }
+}
+
+// true (e abre o pedido de perfil) se a pessoa ainda não tem perfil salvo
+function faltaPerfil() {
+  if (!carregouPerfis || meuPerfil()) return false;
+  abrirEditarPerfil(true);
+  return true;
 }
 
 function abrirEditarPerfil(completar = false) {
@@ -780,19 +797,16 @@ function abrirEditarPerfil(completar = false) {
   const modal = document.getElementById("modal-perfil");
   modal.dataset.completar = completar ? "1" : "";
   document.getElementById("aviso-perfil").hidden = !completar;
-  document.getElementById("btn-cancelar-perfil").hidden = completar;
   modal.classList.add("aberto");
   document.getElementById("edit-nome").focus();
 }
 
-// forcar = true fecha mesmo no modo "complete seu perfil"
-function fecharModalPerfil(forcar = false) {
+function fecharModalPerfil() {
   const modal = document.getElementById("modal-perfil");
-  if (modal.dataset.completar && !forcar) return;
   modal.classList.remove("aberto");
   modal.dataset.completar = "";
 }
-window.fecharModalPerfil = () => fecharModalPerfil();
+window.fecharModalPerfil = fecharModalPerfil;
 
 function mostrarPreviewFoto(foto) {
   document.getElementById("preview-foto").replaceChildren(criarAvatar(foto, 80));
@@ -864,7 +878,7 @@ window.salvarPerfil = async function () {
   botao.disabled = true;
   try {
     await setDoc(doc(db, "usuarios", meuUid), dados, { merge: true });
-    fecharModalPerfil(true);
+    fecharModalPerfil();
   } catch (e) {
     console.error("Erro ao salvar o perfil:", e);
     alert("Não foi possível salvar o perfil: " + e.message);

@@ -84,6 +84,9 @@
     <article class="modal-box">
       <div class="modal-box-header">
         <h4 class="user-info"><span id="usuario-logado"></span></h4>
+        <button type="button" class="btn-fechar" onclick="fecharModal()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
       </div>
       <!-- aparece só quando o tweet é uma resposta -->
       <p class="respondendo-a" id="respondendo-a" hidden></p>
@@ -116,6 +119,9 @@
     <article class="modal-box">
       <div class="modal-box-header">
         <h4 id="titulo-editar-perfil">Editar perfil</h4>
+        <button type="button" class="btn-fechar" onclick="fecharModalPerfil()" aria-label="Fechar">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
       </div>
       <!-- aparece quando a conta ainda não tem perfil salvo -->
       <p class="aviso-perfil" id="aviso-perfil" hidden>Complete seu perfil para continuar.</p>
