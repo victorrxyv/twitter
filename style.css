@@ -1,4 +1,4 @@
-/* largura máxima da coluna do feed (topo, posts e botão +) */
+/* largura máxima do conteúdo (usada pelo .infocontainer) */
 :root {
   --largura-conteudo: 680px;
 }
@@ -13,6 +13,20 @@ body {
   font-family: Arial, sans-serif, Poppins;
   background-color: #050505;
   min-height: 100vh;
+}
+
+/* ── infocontainer: container reutilizável ──
+   O pai ocupa a tela toda (é nele que ficam fundo e bordas de ponta a ponta)
+   e a div filha direta limita a largura e centraliza o conteúdo.
+   Uso: <div class="infocontainer"> <div> ...conteúdo... </div> </div> */
+.infocontainer {
+  width: 100%;
+}
+
+.infocontainer > div {
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
 }
 
 #home-anm {
@@ -133,17 +147,21 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 }
 
 /* header do feed */
-/* a barra preta ocupa a tela toda, mas os ícones ficam alinhados à coluna */
+/* o pai (.topbar) leva o fundo preto e a borda de ponta a ponta... */
 .topbar {
   background: black;
   border-bottom: 0.7px solid #262626;
-  padding: 14px max(20px, calc((100% - var(--largura-conteudo)) / 2 + 20px));
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   position: sticky;
   top: 0;
   z-index: 100;
+}
+
+/* ...e a div filha organiza os ícones dentro da largura do conteúdo */
+.topbar-conteudo {
+  padding: 14px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .brand, .logo {
@@ -171,13 +189,8 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
   color: white;
 }
 
-/* container do feed */
-.feed-wrapper {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: var(--largura-conteudo);
-  margin: 0 auto;
+/* coluna do feed (div filha do .infocontainer) */
+.feed-coluna {
   min-height: calc(100vh - 66px);
   border-left: 0.7px solid #262626;
   border-right: 0.7px solid #262626;
@@ -185,7 +198,7 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 
 /* no celular a coluna já ocupa a tela toda: sem bordas laterais */
 @media (max-width: 680px) {
-  .feed-wrapper {
+  .feed-coluna {
     border-left: none;
     border-right: none;
   }
@@ -245,12 +258,25 @@ ol#feed li article {
   list-style: none;
 }
 
+/* área do botão flutuante: uma faixa fixa no rodapé (pai, tela toda)
+   com a div filha na largura do conteúdo, empurrando o botão para a direita */
+.fab-area {
+  position: fixed;
+  left: 0;
+  bottom: 32px;
+  z-index: 200;
+  pointer-events: none; /* a faixa é invisível: não pode bloquear cliques no feed */
+}
+
+.fab-conteudo {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 20px;
+}
+
 /* botao flutuante */
 .fab {
-  position: fixed;
-  bottom: 32px;
-  /* fica no canto da coluna, não no canto da tela */
-  right: max(32px, calc((100% - var(--largura-conteudo)) / 2 + 20px));
+  pointer-events: auto;
   width: 56px;
   height: 56px;
   background: #1da1f2;
@@ -264,7 +290,6 @@ ol#feed li article {
   align-items: center;
   justify-content: center;
   transition: background 0.2s, transform 0.2s;
-  z-index: 200;
 }
 
 .fab:hover {

@@ -47,27 +47,36 @@
 
  <div id="pagina-feed">
 
-    <header class="topbar">
-      <p class="brand"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></p>
-      <p class="logo"><i class="fa-brands fa-x-twitter"></i></p>
-   <button class="btn-logout" onclick="logout()">
+    <!-- infocontainer: o pai ocupa a tela toda e a div filha limita a largura -->
+    <header class="topbar infocontainer">
+      <div class="topbar-conteudo">
+        <p class="brand"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></p>
+        <p class="logo"><i class="fa-brands fa-x-twitter"></i></p>
+        <button class="btn-logout" onclick="logout()">
           <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
         </button>
+      </div>
     </header>
 
-    <main class="feed-wrapper">
-      <section aria-label="Feed de posts">
-        <ol id="feed" reversed>
-          <li class="feed-vazio">
-            <i class="fa-solid fa-face-frown" aria-hidden="true"></i> Nenhum post ainda. Seja o primeiro!
-          </li>
-        </ol>
-      </section>
+    <main class="infocontainer">
+      <div class="feed-coluna">
+        <section aria-label="Feed de posts">
+          <ol id="feed" reversed>
+            <li class="feed-vazio">
+              <i class="fa-solid fa-face-frown" aria-hidden="true"></i> Nenhum post ainda. Seja o primeiro!
+            </li>
+          </ol>
+        </section>
+      </div>
     </main>
 
-    <button class="fab" id="fab" onclick="abrirModal()" aria-label="Novo tweet">
-      <i class="fa-solid fa-plus" aria-hidden="true"></i>
-    </button>
+    <div class="fab-area infocontainer">
+      <div class="fab-conteudo">
+        <button class="fab" id="fab" onclick="abrirModal()" aria-label="Novo tweet">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
 
   </div>
 
