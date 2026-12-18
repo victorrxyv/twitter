@@ -977,6 +977,45 @@ window.postar = async function () {
   }
 };
 
+// ══════════════════ LER IMAGENS ESCOLHIDAS ══════════════════
+// Algumas galerias de celular (ex.: Google Fotos) entregam o arquivo sem tipo;
+// só recusa quando o tipo existe e não é de imagem
+function pareceImagem(arquivo) {
+  return !arquivo.type || arquivo.type.startsWith("image/");
+}
+
+function ehHeic(arquivo) {
+  return /hei[cf]/i.test(arquivo.type) || /\.hei[cf]$/i.test(arquivo.name);
+}
+
+// Abre a imagem para desenhar num canvas. Tenta createImageBitmap e, se falhar
+// (fotos muito grandes, HEIC, navegadores antigos), usa um <img>, que o navegador
+// decodifica do jeito dele. Devolve { fonte, largura, altura, fechar }.
+async function abrirImagem(arquivo) {
+  try {
+    const bitmap = await createImageBitmap(arquivo);
+    return { fonte: bitmap, largura: bitmap.width, altura: bitmap.height, fechar: () => bitmap.close?.() };
+  } catch (erroBitmap) {
+    console.warn("createImageBitmap falhou, tentando <img>:", erroBitmap);
+  }
+  const url = URL.createObjectURL(arquivo);
+  const img = new Image();
+  try {
+    img.src = url;
+    await img.decode();
+  } catch (erro) {
+    URL.revokeObjectURL(url);
+    throw erro;
+  }
+  return { fonte: img, largura: img.naturalWidth, altura: img.naturalHeight, fechar: () => URL.revokeObjectURL(url) };
+}
+
+function mensagemErroImagem(arquivo) {
+  return ehHeic(arquivo)
+    ? "Este navegador não abre fotos HEIC. No iPhone, use Ajustes › Câmera › Formatos › Mais compatível, ou envie um print da foto."
+    : "Não foi possível usar essa imagem. Tente uma foto JPG ou PNG.";
+}
+
 // ══════════════════ IMAGEM NO POST ══════════════════
 // Sem o Firebase Storage (exige o plano pago Blaze), a imagem vai dentro do
 // próprio post, reduzida para no máximo 1080px e uns 300 KB
@@ -984,18 +1023,18 @@ const LADO_MAXIMO_IMAGEM = 1080;
 const TAMANHO_MAXIMO_IMAGEM = 400000; // caracteres do data URL (as regras aceitam até 500 mil)
 
 async function reduzirImagem(arquivo) {
-  const imagem = await createImageBitmap(arquivo);
-  let escala = Math.min(1, LADO_MAXIMO_IMAGEM / Math.max(imagem.width, imagem.height));
+  const imagem = await abrirImagem(arquivo);
+  let escala = Math.min(1, LADO_MAXIMO_IMAGEM / Math.max(imagem.largura, imagem.altura));
   try {
     // tenta qualidades menores e, se não bastar, diminui o tamanho
     for (let tentativa = 0; tentativa < 4; tentativa++) {
       const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(imagem.width * escala));
-      canvas.height = Math.max(1, Math.round(imagem.height * escala));
+      canvas.width = Math.max(1, Math.round(imagem.largura * escala));
+      canvas.height = Math.max(1, Math.round(imagem.altura * escala));
       const contexto = canvas.getContext("2d");
       contexto.fillStyle = "#ffffff"; // fundo para imagens com transparência
       contexto.fillRect(0, 0, canvas.width, canvas.height);
-      contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+      contexto.drawImage(imagem.fonte, 0, 0, canvas.width, canvas.height);
       for (const qualidade of [0.82, 0.7, 0.55]) {
         const url = canvas.toDataURL("image/jpeg", qualidade);
         if (url.length <= TAMANHO_MAXIMO_IMAGEM) return url;
@@ -1003,7 +1042,7 @@ async function reduzirImagem(arquivo) {
       escala *= 0.7;
     }
   } finally {
-    imagem.close?.();
+    imagem.fechar();
   }
   throw new Error("Imagem grande demais mesmo depois de reduzida");
 }
@@ -1012,7 +1051,7 @@ window.escolherImagem = async function (e) {
   const arquivo = e.target.files[0];
   e.target.value = "";
   if (!arquivo) return;
-  if (!arquivo.type.startsWith("image/")) {
+  if (!pareceImagem(arquivo)) {
     alert("Escolha um arquivo de imagem.");
     return;
   }
@@ -1022,7 +1061,7 @@ window.escolherImagem = async function (e) {
     document.getElementById("previa-imagem").hidden = false;
   } catch (erro) {
     console.error("Erro ao abrir a imagem:", erro);
-    alert("Não foi possível usar essa imagem. Tente um JPG ou PNG.");
+    alert(mensagemErroImagem(arquivo));
   }
   window.atualizarContador();
 };
@@ -1131,7 +1170,7 @@ window.escolherFoto = async function (e) {
   const arquivo = e.target.files[0];
   e.target.value = "";
   if (!arquivo) return;
-  if (!arquivo.type.startsWith("image/")) {
+  if (!pareceImagem(arquivo)) {
     alert("Escolha um arquivo de imagem.");
     return;
   }
@@ -1140,7 +1179,7 @@ window.escolherFoto = async function (e) {
     mostrarPreviewFoto(fotoEditada);
   } catch (erro) {
     console.error("Erro ao abrir a foto:", erro);
-    alert("Não foi possível usar essa imagem. Tente uma foto JPG ou PNG.");
+    alert(mensagemErroImagem(arquivo));
   }
 };
 
@@ -1153,15 +1192,15 @@ window.removerFoto = function () {
 // Fica com uns 20–40 KB e é guardada no próprio perfil no Firestore
 // (o Firebase Storage exigiria o plano pago Blaze).
 async function reduzirFoto(arquivo) {
-  const imagem = await createImageBitmap(arquivo);
-  const lado = Math.min(imagem.width, imagem.height);
+  const imagem = await abrirImagem(arquivo);
+  const lado = Math.min(imagem.largura, imagem.altura);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const contexto = canvas.getContext("2d");
   contexto.fillStyle = "#ffffff"; // fundo para imagens com transparência
   contexto.fillRect(0, 0, 256, 256);
-  contexto.drawImage(imagem, (imagem.width - lado) / 2, (imagem.height - lado) / 2, lado, lado, 0, 0, 256, 256);
-  imagem.close?.();
+  contexto.drawImage(imagem.fonte, (imagem.largura - lado) / 2, (imagem.altura - lado) / 2, lado, lado, 0, 0, 256, 256);
+  imagem.fechar();
 
   for (const qualidade of [0.85, 0.7, 0.5]) {
     const url = canvas.toDataURL("image/jpeg", qualidade);
