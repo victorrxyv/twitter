@@ -1,3 +1,8 @@
+/* largura máxima da coluna do feed (topo, posts e botão +) */
+:root {
+  --largura-conteudo: 680px;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -128,14 +133,16 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 }
 
 /* header do feed */
+/* a barra preta ocupa a tela toda, mas os ícones ficam alinhados à coluna */
 .topbar {
   background: black;
   border-bottom: 0.7px solid #262626;
-  padding: 14px 20px;
+  padding: 14px max(20px, calc((100% - var(--largura-conteudo)) / 2 + 20px));
   display: flex;
   justify-content: space-between;
   align-items: center;
   position: sticky;
+  top: 0;
   z-index: 100;
 }
 
@@ -168,6 +175,20 @@ background: linear-gradient(46deg, rgba(0, 0, 0, 1) 0%, rgba(26, 26, 26, 1) 100%
 .feed-wrapper {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+  min-height: calc(100vh - 66px);
+  border-left: 0.7px solid #262626;
+  border-right: 0.7px solid #262626;
+}
+
+/* no celular a coluna já ocupa a tela toda: sem bordas laterais */
+@media (max-width: 680px) {
+  .feed-wrapper {
+    border-left: none;
+    border-right: none;
+  }
 }
 
 /* lista de posts */
@@ -228,7 +249,8 @@ ol#feed li article {
 .fab {
   position: fixed;
   bottom: 32px;
-  right: 32px;
+  /* fica no canto da coluna, não no canto da tela */
+  right: max(32px, calc((100% - var(--largura-conteudo)) / 2 + 20px));
   width: 56px;
   height: 56px;
   background: #1da1f2;
